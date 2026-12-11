@@ -1,5 +1,5 @@
 /**
- * 통합 통계 — Sales Banner · Black Friday · Christmas 빌더의 #stats 화면을 한곳에서.
+ * 통합 통계 — Sales Banner · Black Friday · Christmas · Trade In-Up · New Year · Lunar New Year 빌더의 다운로드 기록을 한곳에서.
  * 열쇠(HUB_STATS_KEY)를 한 번 넣으면 빌더를 골라 들어간다. 데이터는 허브 서버가 각 빌더에서 대신 받아 온다 (server.js).
  * 빌더마다 CSV 칸이 달라서(Sales 는 design·promotion…, BF·Christmas 는 item·detail) 아래 BUILDERS 에 화면 구성을 따로 둔다.
  */
@@ -34,12 +34,26 @@ const tradeName = id => {
   return parts.join(' · ');
 };
 
+/** 뉴이어 · 루나 기록의 via 칸 — hub = 허브 카드 · direct = 빌더 주소로 바로 */
+const viaName = v => (v === 'hub' ? 'Builder Hub' : v === 'direct' ? '빌더 주소로 바로' : v);
+
 /**
  * 빌더별 화면 구성.
  *   files: 만들어진 파일 수 칸 · tabs: builder 칸으로 나누는 탭 (블프는 두 빌더가 한 CSV)
  *   bars(tab): [제목, 칸, 쪼갤 구분자?, 이름 바꾸기?] · cols(tab): [머리, r => 값]
  */
 const BUILDERS = {
+  // 뉴이어 · 루나 — 배너 스튜디오가 기록한다(같은 칸 + via: 허브 카드로 왔는지 · 빌더 주소로 바로 왔는지). 결과 썸네일(보기)은 아직 없다.
+  newyear: {
+    name: 'New Year Builder', thumb: 'thumbs/new-year.png', files: 'files', filesLabel: '만들어진 파일',
+    bars: () => [['국가별', 'country'], ['박스 타입 (비주얼)', 'item'], ['채널', 'detail'], ['지역', 'region'], ['들어온 길', 'via', null, null, viaName]],
+    cols: () => [['박스 타입', r => r.item], ['채널', r => r.detail], ['파일 수', r => r.files], ['들어온 길', r => viaName(r.via)]],
+  },
+  lunar: {
+    name: 'Lunar New Year Builder', thumb: 'thumbs/lunar-new-year.png', files: 'files', filesLabel: '만들어진 파일',
+    bars: () => [['국가별', 'country'], ['액자 그림 (비주얼)', 'item'], ['채널', 'detail'], ['지역', 'region'], ['들어온 길', 'via', null, null, viaName]],
+    cols: () => [['액자 그림', r => r.item], ['채널', r => r.detail], ['파일 수', r => r.files], ['들어온 길', r => viaName(r.via)]],
+  },
   sales: {
     name: 'Sales Banner Builder', thumb: 'thumbs/sales.png', files: 'banners', filesLabel: '만들어진 배너',
     bars: () => [['국가별', 'country'], ['시안 (A/B)', 'design'], ['프로모션', 'promotion'], ['매체', 'channels', '|'], ['제품 (모델)', 'product_models', '|']],
