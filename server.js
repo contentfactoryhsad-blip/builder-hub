@@ -21,6 +21,9 @@ const BUILDERS = {
   bf: { url: 'https://lg-bf-builder.lge-d2c.com', key: () => process.env.BF_USAGE_KEY },
   christmas: { url: 'https://christmas-builder.lge-d2c.com', key: () => process.env.CHRISTMAS_USAGE_KEY },
   trade: { url: 'https://trade-in-up-builder.lge-d2c.com', key: () => process.env.TRADE_USAGE_KEY },
+  // 뉴이어 · 루나 = 배너 스튜디오(같은 Railway 서비스)에 붙은 주소 — 주소마다 그 테마 기록만 돌려준다. 열쇠는 스튜디오 BUILDER_USAGE_KEY 와 같은 값.
+  newyear: { url: 'https://new-year-builder.lge-d2c.com', key: () => process.env.NEWYEAR_USAGE_KEY },
+  lunar: { url: 'https://lunar-new-year-builder.lge-d2c.com', key: () => process.env.LUNAR_USAGE_KEY },
 };
 const clean = v => String(v ?? '').trim().replace(/^["']|["']$/g, '');
 function guard(req, res) {
