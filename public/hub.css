@@ -41,12 +41,13 @@ body {
 .brand .title { font-weight: 700; font-size: 15px; }
 
 /* ── 카드 그리드 ─────────────────────────────────────── */
-.hub { max-width: 1200px; margin: 0 auto; padding: 48px 32px 64px; }
+/* 카드는 한 줄에 3 개 — 폭은 4 열일 때 카드 크기(약 272px)를 그대로 두도록 줄였다 */
+.hub { max-width: 912px; margin: 0 auto; padding: 48px 32px 64px; }
 .hub-head { margin-bottom: 24px; }
 .hub-head h1 { margin: 0; font-size: 24px; font-weight: 700; }
 .hub-head p { margin: 4px 0 0; font-size: 14px; color: var(--gray-500); }
 
-.hub-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+.hub-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 
 /* 정사각 카드 — 위 썸네일, 아래 이름 (BF 빌더 Select Content Type 카드와 같은 구성) */
 .hub-card {
