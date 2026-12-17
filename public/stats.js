@@ -43,7 +43,7 @@ const viaName = v => (v === 'hub' ? 'Builder Hub' : v === 'direct' ? '빌더 주
  *   bars(tab): [제목, 칸, 쪼갤 구분자?, 이름 바꾸기?] · cols(tab): [머리, r => 값]
  */
 const BUILDERS = {
-  // 뉴이어 · 루나 — 배너 스튜디오가 기록한다(같은 칸 + via: 허브 카드로 왔는지 · 빌더 주소로 바로 왔는지). 결과 썸네일(보기)은 아직 없다.
+  // 뉴이어 · 루나 — 배너 스튜디오가 기록한다(같은 칸 + via: 허브 카드로 왔는지 · 빌더 주소로 바로 왔는지). 결과 썸네일(보기)도 다른 빌더와 같은 길(/api/output)로 — 2026-12-17 이후 다운로드부터.
   newyear: {
     name: 'New Year Builder', thumb: 'thumbs/new-year.png', files: 'files', filesLabel: '만들어진 파일',
     bars: () => [['국가별', 'country'], ['박스 타입 (비주얼)', 'item'], ['채널', 'detail'], ['지역', 'region'], ['들어온 길', 'via', null, null, viaName]],
