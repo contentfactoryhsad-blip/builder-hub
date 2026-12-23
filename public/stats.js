@@ -3,6 +3,8 @@
  * 열쇠(HUB_STATS_KEY)를 한 번 넣으면 빌더를 골라 들어간다. 데이터는 허브 서버가 각 빌더에서 대신 받아 온다 (server.js).
  * 빌더마다 CSV 칸이 달라서(Sales 는 design·promotion…, BF·Christmas 는 item·detail) 아래 BUILDERS 에 화면 구성을 따로 둔다.
  */
+import { REGIONS } from './regions.js';
+
 const KEY_STORE = 'hub-stats-key';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -213,7 +215,7 @@ async function renderBuilder(fresh = false) {
   const chips = [{ kind: 'all' }, { kind: 'days', n: 30 }, { kind: 'days', n: 90 }, ...years.map(y => ({ kind: 'year', y }))];
   const same = (a, b2) => JSON.stringify(a) === JSON.stringify(b2);
   const cols = [['시각', r => stamp(r)], ['지역', r => r.region], ['국가', r => r.country], ...c.cols(view.tab)];
-  log = { all, shown, cols, tail: c.tail ?? [] };
+  log = { all, shown, cols, tail: c.tail ?? [], regions: regionMap(cache[b]) };
 
   $('#main').innerHTML = `
     <a class="chip back" href="#">← 빌더 목록</a>
@@ -244,7 +246,7 @@ async function renderBuilder(fresh = false) {
 }
 
 const PER = 50;
-let log = null; // 지금 화면의 최근 기록 재료 { all, shown, cols, tail } — renderBuilder 가 채운다
+let log = null; // 지금 화면의 최근 기록 재료 { all, shown, cols, tail, regions } — renderBuilder 가 채운다
 
 /* 최근 기록 필터 — 지역 · 국가 · 채널 (여러 개 체크). 최근 기록 표에만 걸리고 위쪽 집계는 그대로다 */
 const NONE = '(없음)';
@@ -256,7 +258,39 @@ function channelsOf(r) {
   if (r.detail === 'visual' && view.builder === 'trade') return ['Visual PNG'];
   return one(r.detail);
 }
-const FILTERS = [['region', '지역', r => one(r.region)], ['country', '국가', r => one(r.country)], ['channel', '채널', channelsOf]];
+
+/*
+  지역 필터 값은 지역 코드(ASIA · EUROPE …)만 — 옛 기록은 region 칸에 IP 위치(Seoul · Hesse …)나 DIRECT 가 남아 있어 국가 코드로 정한다.
+  국가 → 지역은 ① 이 빌더에서 지역 코드가 제대로 찍힌 기록 ② 허브 국가 목록(regions.js) ③ 아래 목록 순서로 찾는다. 표의 지역 열은 기록 그대로 보여 준다.
+*/
+const REGION_CODES = new Set(REGIONS.map(g => g.code));
+const MORE_COUNTRIES = {
+  ASIA: 'BD BN BT FJ KH LA LK MM MN MO MV NP NZ PG',
+  EUROPE: 'AD AL BA BG CY EE FI GR HR IE IS LI LT LU LV MC MD ME MK MT NO RO RS SI SK UA XK',
+  MEA: 'AF AO BH BW CD CI CM DJ DZ ET GA GH IL IQ IR JO KE KW LB LY MG ML MR MU MZ NA NG OM PK PS QA RW SD SN SO SY TN TZ UG YE ZM ZW',
+  'N.AMERICA': 'BM GL',
+  CAC: 'AG AW BB BS BZ CR CU CW DM DO GD GT HN HT JM KN KY LC NI PR SV TT VC VI',
+  'S.AMERICA': 'AR BO EC GF GY PY SR UY VE',
+  CIS: 'AM AZ BY GE KG TJ TM UZ',
+};
+const KNOWN_REGIONS = new Map([
+  ...Object.entries(MORE_COUNTRIES).flatMap(([g, list]) => list.split(' ').map(c => [c, g])),
+  ...REGIONS.flatMap(g => g.countries.map(([, c]) => [c, g.code])),
+]);
+const code = v => String(v ?? '').trim().toUpperCase();
+/** 국가 → 지역 — 기록에 지역 코드가 둘 이상으로 찍힌 국가는 많은 쪽으로 */
+function regionMap(rows) {
+  const seen = new Map();
+  for (const r of rows) {
+    const g = code(r.region), c = code(r.country);
+    if (!c || !REGION_CODES.has(g)) continue;
+    const n = seen.get(c) ?? seen.set(c, new Map()).get(c);
+    n.set(g, (n.get(g) ?? 0) + 1);
+  }
+  return new Map([...KNOWN_REGIONS, ...[...seen].map(([c, n]) => [c, [...n].sort((a, b) => b[1] - a[1])[0][0]])]);
+}
+const regionOf = r => (REGION_CODES.has(code(r.region)) ? code(r.region) : log.regions.get(code(r.country)) ?? NONE);
+const FILTERS = [['region', '지역', r => [regionOf(r)]], ['country', '국가', r => one(r.country)], ['channel', '채널', channelsOf]];
 const picked = id => ((view.filter ??= {})[id] ??= new Set());
 const passes = (r, [id, , values]) => !picked(id).size || values(r).some(v => picked(id).has(v));
 
