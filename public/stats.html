@@ -42,6 +42,22 @@
     td { border-top: 1px solid var(--gray-100); padding: 6px 16px 6px 0; white-space: nowrap; font-variant-numeric: tabular-nums; max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
     td button { border: 0; background: none; padding: 0; color: var(--brand); cursor: pointer; font: inherit; }
     td button:hover { text-decoration: underline; }
+    /* 최근 기록 필터 — 지역 · 국가 · 채널 */
+    .filters { position: relative; display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+    .filter { position: relative; }
+    .filter .chip { gap: 6px; }
+    .filter .chip span { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .filter .chip::after { content: ''; width: 5px; height: 5px; margin-top: -3px; flex-shrink: 0; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+    .filter-panel { position: absolute; top: calc(100% + 6px); left: 0; z-index: 10; width: 240px; padding: 6px; border: 1px solid var(--gray-200); border-radius: 12px; background: #fff; box-shadow: 0 4px 16px rgb(0 0 0 / .06); }
+    .filter-list { max-height: 260px; overflow-y: auto; }
+    .filter-list label { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; font-size: 12px; cursor: pointer; }
+    .filter-list label:hover { background: var(--gray-100); }
+    .filter-list label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .filter-list input { width: 14px; height: 14px; margin: 0; flex-shrink: 0; accent-color: var(--brand); cursor: pointer; }
+    .filter-list p { margin: 6px 8px; }
+    .filter-clear { width: 100%; margin-top: 6px; padding: 8px; border: 0; border-top: 1px solid var(--gray-100); background: none; font: 500 12px var(--font-lgei); color: var(--gray-500); text-align: left; cursor: pointer; }
+    .filter-clear:hover { color: var(--brand); }
+    @media (max-width: 640px) { .filter { position: static; } }
     .pager { display: flex; justify-content: center; align-items: center; gap: 4px; margin-top: 16px; flex-wrap: wrap; }
     .pg { min-width: 32px; height: 32px; padding: 0 8px; border: 1px solid var(--gray-200); border-radius: 8px; background: #fff; font: 500 13px var(--font-lgei); color: var(--gray-500); cursor: pointer; }
     .pg:hover:not(:disabled) { border-color: var(--brand); color: var(--brand); }

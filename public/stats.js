@@ -213,10 +213,7 @@ async function renderBuilder(fresh = false) {
   const chips = [{ kind: 'all' }, { kind: 'days', n: 30 }, { kind: 'days', n: 90 }, ...years.map(y => ({ kind: 'year', y }))];
   const same = (a, b2) => JSON.stringify(a) === JSON.stringify(b2);
   const cols = [['시각', r => stamp(r)], ['지역', r => r.region], ['국가', r => r.country], ...c.cols(view.tab)];
-  // 최근 기록 — 한 페이지 PER 건, 아래 페이지 버튼으로 넘긴다 (기간·탭을 바꾸면 1페이지로)
-  const pages = Math.max(1, Math.ceil(shown.length / PER));
-  const page = Math.min(Math.max(1, view.page || 1), pages);
-  const rows = [...shown].reverse().slice((page - 1) * PER, page * PER);
+  log = { all, shown, cols, tail: c.tail ?? [] };
 
   $('#main').innerHTML = `
     <a class="chip back" href="#">← 빌더 목록</a>
@@ -239,20 +236,94 @@ async function renderBuilder(fresh = false) {
     </div>
     <div class="grid2">${c.bars(view.tab).map(([t, f, sp, pre, rn]) => bars(t, tally(shown, f, sp, pre, rn), total)).join('')}</div>
     <div class="card">
-      <p class="card-title" id="log">최근 기록 <span class="muted">· ${periodLabel(period)} ${shown.length}건${pages > 1 ? ` · ${(page - 1) * PER + 1}–${Math.min(page * PER, shown.length)}번째` : ''} · 시각은 ${esc(TZ)} 기준</span></p>
-      <div style="overflow-x:auto"><table>
-        <thead><tr>${[...cols, ['결과'], ...(c.tail ?? [])].map(([h]) => `<th>${h}</th>`).join('')}</tr></thead>
-        <tbody>${rows.map(r => `<tr>
-          ${cols.map(([, f]) => `<td title="${esc(f(r))}">${esc(f(r))}</td>`).join('')}
-          <td>${r.output ? `<button type="button" data-view="${esc(r.output)}">보기</button>` : '<span class="muted">—</span>'}</td>
-          ${(c.tail ?? []).map(([, f]) => `<td title="${esc(f(r))}">${esc(f(r))}</td>`).join('')}
-        </tr>`).join('')}</tbody>
-      </table></div>
-      ${pager(page, pages)}
+      <p class="card-title" id="log">최근 기록 <span class="muted" id="logMeta"></span></p>
+      <div class="filters">${FILTERS.map(filterBox).join('')}</div>
+      <div id="logBody"></div>
     </div>`;
+  renderLog();
 }
 
 const PER = 50;
+let log = null; // 지금 화면의 최근 기록 재료 { all, shown, cols, tail } — renderBuilder 가 채운다
+
+/* 최근 기록 필터 — 지역 · 국가 · 채널 (여러 개 체크). 최근 기록 표에만 걸리고 위쪽 집계는 그대로다 */
+const NONE = '(없음)';
+const one = v => [String(v ?? '').trim() || NONE];
+/** 채널 칸은 빌더마다 다르다 — Sales 는 channels('|' 로 여러 개), 나머지는 detail. 이름은 표에 보이는 대로 */
+function channelsOf(r) {
+  if (view.builder === 'sales') { const v = (r.channels ?? '').split('|').map(x => x.trim()).filter(Boolean); return v.length ? v : [NONE]; }
+  if (r.detail === 'visual' && view.builder === 'christmas') return ['Visual PNG (3000²)'];
+  if (r.detail === 'visual' && view.builder === 'trade') return ['Visual PNG'];
+  return one(r.detail);
+}
+const FILTERS = [['region', '지역', r => one(r.region)], ['country', '국가', r => one(r.country)], ['channel', '채널', channelsOf]];
+const picked = id => ((view.filter ??= {})[id] ??= new Set());
+const passes = (r, [id, , values]) => !picked(id).size || values(r).some(v => picked(id).has(v));
+
+/** 고를 수 있는 값 — 이 빌더(탭)의 전체 기간 기록에서. 국가는 고른 지역 안의 것만 */
+function optionsOf([id, , values]) {
+  const src = id === 'country' ? log.all.filter(r => passes(r, FILTERS[0])) : log.all;
+  return [...new Set(src.flatMap(values))].sort((a, b) => (a === NONE) - (b === NONE) || a.localeCompare(b));
+}
+const filterLabel = ([id, name]) => {
+  const v = [...picked(id)];
+  return !v.length ? name : `${name} · ${v[0]}${v.length > 1 ? ` 외 ${v.length - 1}` : ''}`;
+};
+const filterList = f => optionsOf(f).map(v => `
+  <label title="${esc(v)}"><input type="checkbox" value="${esc(v)}"${picked(f[0]).has(v) ? ' checked' : ''} /><span>${esc(v)}</span></label>`).join('')
+  || '<p class="muted">기록 없음</p>';
+const filterBox = f => `
+  <div class="filter" data-filter="${f[0]}">
+    <button type="button" class="chip${picked(f[0]).size ? ' on' : ''}" data-filter-btn aria-expanded="false"><span>${esc(filterLabel(f))}</span></button>
+    <div class="filter-panel" role="group" aria-label="${f[1]}" hidden>
+      <div class="filter-list">${filterList(f)}</div>
+      <button type="button" class="filter-clear" data-filter-clear>선택 해제</button>
+    </div>
+  </div>`;
+
+/** 체크가 바뀌면 — 펼친 목록은 그대로 두고 버튼 글자와 표만 다시 그린다 (1페이지부터) */
+function filterChanged(id) {
+  if (id === 'region') {
+    const ok = new Set(optionsOf(FILTERS[1]));
+    for (const v of picked('country')) if (!ok.has(v)) picked('country').delete(v); // 고른 지역 밖의 국가는 풀린다
+    $('[data-filter="country"] .filter-list').innerHTML = filterList(FILTERS[1]);
+  }
+  for (const f of FILTERS) {
+    const btn = $(`[data-filter="${f[0]}"] [data-filter-btn]`);
+    btn.classList.toggle('on', picked(f[0]).size > 0);
+    btn.firstElementChild.textContent = filterLabel(f);
+  }
+  view.page = 1;
+  renderLog();
+}
+/** keep 만 펼치고 나머지는 접는다 */
+function openFilter(keep) {
+  document.querySelectorAll('.filter').forEach(el => {
+    el.querySelector('.filter-panel').hidden = el !== keep;
+    el.querySelector('[data-filter-btn]').setAttribute('aria-expanded', String(el === keep));
+  });
+}
+
+/** 최근 기록 표 — 한 페이지 PER 건, 아래 페이지 버튼으로 넘긴다 (기간·탭·필터를 바꾸면 1페이지로) */
+function renderLog() {
+  const { shown, cols, tail } = log;
+  const list = shown.filter(r => FILTERS.every(f => passes(r, f)));
+  const pages = Math.max(1, Math.ceil(list.length / PER));
+  const page = Math.min(Math.max(1, view.page || 1), pages);
+  const rows = [...list].reverse().slice((page - 1) * PER, page * PER);
+  $('#logMeta').textContent = `· ${periodLabel(view.period)} ${list.length}건${pages > 1 ? ` · ${(page - 1) * PER + 1}–${Math.min(page * PER, list.length)}번째` : ''} · 시각은 ${TZ} 기준`;
+  $('#logBody').innerHTML = `
+      <div style="overflow-x:auto"><table>
+        <thead><tr>${[...cols, ['결과'], ...tail].map(([h]) => `<th>${h}</th>`).join('')}</tr></thead>
+        <tbody>${rows.map(r => `<tr>
+          ${cols.map(([, f]) => `<td title="${esc(f(r))}">${esc(f(r))}</td>`).join('')}
+          <td>${r.output ? `<button type="button" data-view="${esc(r.output)}">보기</button>` : '<span class="muted">—</span>'}</td>
+          ${tail.map(([, f]) => `<td title="${esc(f(r))}">${esc(f(r))}</td>`).join('')}
+        </tr>`).join('')}</tbody>
+      </table></div>
+      ${pager(page, pages)}`;
+}
+
 /** ‹ 1 … 4 5 [6] 7 8 … 20 › — 처음·끝과 지금 페이지 앞뒤 2개만 보이고 나머지는 … */
 function pager(page, pages) {
   if (pages <= 1) return '';
@@ -310,7 +381,7 @@ $('#logout').addEventListener('click', () => { localStorage.removeItem(KEY_STORE
 window.addEventListener('hashchange', () => { if (key && $('#gate').hidden) route(); });
 $('#main').addEventListener('click', e => {
   const t = e.target.closest('[data-tab]');
-  if (t) { view.tab = t.dataset.tab; view.period = { kind: 'all' }; view.page = 1; return void renderBuilder(); }
+  if (t) { view.tab = t.dataset.tab; view.period = { kind: 'all' }; view.page = 1; view.filter = null; return void renderBuilder(); }
   const c = e.target.closest('[data-period]');
   if (c) { view.period = JSON.parse(c.dataset.period); view.page = 1; return void renderBuilder(); }
   const m = e.target.closest('[data-month]');
@@ -320,5 +391,23 @@ $('#main').addEventListener('click', e => {
   const v = e.target.closest('[data-view]');
   if (v) void showOutput(v.dataset.view);
 });
+$('#main').addEventListener('change', e => {
+  const box = e.target.closest('.filter');
+  if (!box) return;
+  const set = picked(box.dataset.filter);
+  if (e.target.checked) set.add(e.target.value); else set.delete(e.target.value);
+  filterChanged(box.dataset.filter);
+});
+document.addEventListener('click', e => {
+  const box = e.target.closest('.filter');
+  if (!box) return openFilter(null);
+  if (e.target.closest('[data-filter-btn]')) return openFilter(box.querySelector('.filter-panel').hidden ? box : null);
+  if (e.target.closest('[data-filter-clear]')) {
+    picked(box.dataset.filter).clear();
+    box.querySelectorAll('input').forEach(i => { i.checked = false; });
+    filterChanged(box.dataset.filter);
+  }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') openFilter(null); });
 
 if (key) void unlock(key);
